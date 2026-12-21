@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meeting-minutes-maker"
+version = "1.0.0"
+description = "Turn meeting transcripts into minutes with decisions and action items"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Mir Mueez Akhtar" }]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["meeting-minutes", "transcript", "nlp", "action-items", "vtt", "srt"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+meeting-minutes-maker = "meeting_minutes_maker.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/mirmueezakhtar/meeting-minutes-maker"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["*.json", "*.txt", "*.yaml", "*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
