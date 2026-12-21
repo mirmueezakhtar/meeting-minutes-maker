@@ -1,0 +1,13 @@
+Usman: Okay, let's start. Present: Mueez, Ayesha and Hamza. First item is the alert feature.
+Mueez: The prompt injection detector is working on our test set. I finished the regex layer and the classifier is at 91 percent recall.
+Usman: Good. We decided that alerts will show the full prompt to admins but mask any CNIC or phone numbers.
+Ayesha: I'll add the masking to the alert view by Friday.
+Usman: Hamza, can you write the use case diagrams for the admin panel by 24th December?
+Hamza: Yes, I can do that.
+Usman: Moving on to the problem statement.
+Mueez: The problem statement still feels too long. I'll cut it down to one page and share it tomorrow.
+Usman: Should we include the cost tracking in scope? That's an open question, let's check with the coordinator.
+Ayesha: Not sure yet if we have time for it.
+Usman: Agreed, the final demo will use the local LLM, not the API.
+Usman: Action: Mueez to update the Gantt chart before next Monday.
+Usman: Okay that's all for today. Thanks everyone.

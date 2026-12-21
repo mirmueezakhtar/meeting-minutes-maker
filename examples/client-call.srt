@@ -1,0 +1,23 @@
+1
+00:00:00,500 --> 00:00:06,000
+Zainab: Thanks for joining. The agenda item 1: the new homepage design.
+
+2
+00:00:06,500 --> 00:00:14,000
+Client: We like the second option. Let's go with the dark header and the bigger search bar.
+
+3
+00:00:14,500 --> 00:00:21,000
+Zainab: Great. Omar will send the updated Figma link by Tuesday.
+
+4
+00:00:21,500 --> 00:00:29,000
+Client: Could you also share a rough cost for the mobile app in two days?
+
+5
+00:00:29,500 --> 00:00:35,000
+Zainab: Yes. Next topic is hosting. We think shared hosting is enough for launch.
+
+6
+00:00:35,500 --> 00:00:41,000
+Client: Who will handle the domain renewal? We don't know yet.

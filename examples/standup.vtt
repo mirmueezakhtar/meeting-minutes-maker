@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:01.000 --> 00:00:05.000
+<v Sara>Morning all. Let's go round quickly.
+
+00:00:05.500 --> 00:00:12.000
+<v Bilal>Yesterday I fixed the login bug. Today I will review the payment PR
+
+00:00:12.000 --> 00:00:15.000
+<v Bilal>and update the API docs.
+
+00:00:15.500 --> 00:00:22.000
+<v Hira>I'm blocked on the staging database. Sara, can you reset the staging password today?
+
+00:00:22.500 --> 00:00:28.000
+<v Sara>Sure. Also we agreed to freeze features on Thursday for the release.
+
+00:00:28.500 --> 00:00:34.000
+<v Hira>Then I'll finish the CSV export by Wednesday.
+
+00:00:34.500 --> 00:00:38.000
+<v Sara>Do we need a code review from security? Not sure, I need to check with Ali.
