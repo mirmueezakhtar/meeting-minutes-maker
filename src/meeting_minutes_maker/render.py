@@ -12,15 +12,18 @@ from .extract import ActionItem, Minutes
 
 
 def load_previous(path: str | Path) -> list[ActionItem]:
-    """Accepts our own JSON output or a markdown file with '- [ ] Owner: task (due ...)' lines."""
+    """Accepts our own JSON output or a markdown file with '- [ ] Owner: task (due ...)' lines.
+    Items that are ticked are finished and left out."""
     p = Path(path)
     text = p.read_text(encoding="utf-8")
     if p.suffix == ".json":
         data = json.loads(text)
         return [ActionItem(**{k: a.get(k, "") for k in ("owner", "task", "due")}) for a in data.get("actions", [])]
     items = []
-    for m in re.finditer(r"^\s*[-*]\s*\[[ x]\]\s*(?:\*\*)?([^:*]+?)(?:\*\*)?:(?:\*\*)?\s*(.+?)(?:\s*\(due ([\d-]+)\))?\s*$", text, re.M):
-        items.append(ActionItem(m.group(1).strip(), m.group(2).strip(), m.group(3) or ""))
+    for m in re.finditer(r"^\s*[-*]\s*\[ \]\s*(?:\*\*)?([^:*]+?)(?:\*\*)?:(?:\*\*)?\s*(.+?)(?:\s*\(due ([\d-]+)\))?(?: - carried over)?\s*$", text, re.M):
+        item = ActionItem(m.group(1).strip(), m.group(2).strip(), m.group(3) or "")
+        if not any((i.owner, i.task) == (item.owner, item.task) for i in items):
+            items.append(item)
     return items
 
 
@@ -55,7 +58,7 @@ def markdown(m: Minutes, previous: list[ActionItem] | None = None, transcript_te
     out += ["## New action items", ""]
     if m.actions:
         out += ["| Owner | Task | Due |", "|---|---|---|"]
-        out += [f"| {a.owner} | {a.task} | {a.due or '-'} |" for a in m.actions]
+        out += [f"| {a.owner} | {a.task.replace('|', '/')} | {a.due or '-'} |" for a in m.actions]
         out += [""] + [f"- [ ] **{a.owner}:** {a.task}" + (f" (due {a.due})" if a.due else "") for a in m.actions]
     else:
         out.append("_None recorded._")
@@ -66,7 +69,7 @@ def markdown(m: Minutes, previous: list[ActionItem] | None = None, transcript_te
 def to_html(md: str, title: str) -> str:
     """Tiny markdown subset to HTML, enough for our own output."""
     body, in_list, in_table = [], False, False
-    inline = lambda s: re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", re.sub(r"_(.+?)_", r"<em>\1</em>", html.escape(s)))
+    inline = lambda s: re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", re.sub(r"^_(.+)_$", r"<em>\1</em>", html.escape(s)))
     for line in md.splitlines():
         if in_list and not line.startswith("- "):
             body.append("</ul>"); in_list = False

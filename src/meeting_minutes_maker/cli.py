@@ -19,7 +19,7 @@ def evaluate(folder: Path) -> int:
     for exp_file in sorted(folder.glob("*.expected.json")):
         stem = exp_file.name[:-len(".expected.json")]
         src = next(p for p in folder.iterdir() if p.stem == stem and p.suffix in (".txt", ".vtt", ".srt"))
-        exp = json.loads(exp_file.read_text())
+        exp = json.loads(exp_file.read_text(encoding="utf-8"))
         m = extract(load(src), date.fromisoformat(exp["date"]))
         got_a = {(a.owner, a.due) for a in m.actions}
         want_a = {(a["owner"], a.get("due", "")) for a in exp["actions"]}
@@ -44,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-d", "--date", help="meeting date YYYY-MM-DD (used for due dates like 'by Friday'); default today")
     p.add_argument("-f", "--format", choices=["md", "html", "json"], default="md")
     p.add_argument("-o", "--output")
+    p.add_argument("--attendees", default="", help="names of people who are there but do not speak, with commas")
     p.add_argument("--previous", help="last meeting's minutes (.md or .json) to review its action items")
     p.add_argument("--llm-url", help="OpenAI-compatible endpoint for a better summary, e.g. http://localhost:11434/v1")
     p.add_argument("--llm-model", default="llama3.2")
@@ -63,18 +64,22 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError:
         print("error: --date must look like 2026-12-21", file=sys.stderr)
         return 2
-    utts = load(path)
+    try:
+        utts = load(path)
+        previous = load_previous(args.previous) if args.previous else None
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     if not utts:
         print("error: no text found in the transcript", file=sys.stderr)
         return 2
-    m = extract(utts, when, args.title)
+    m = extract(utts, when, args.title, [n.strip() for n in args.attendees.split(",") if n.strip()])
     full_text = " ".join(u.text for u in utts)
     if args.llm_url:
         try:
             m.summary = llm_summary("\n".join(f"{u.speaker}: {u.text}" for u in utts), args.llm_url, args.llm_model) or m.summary
         except Exception as e:
             print(f"warning: LLM summary failed ({e}), using the built-in summary", file=sys.stderr)
-    previous = load_previous(args.previous) if args.previous else None
     md = markdown(m, previous, full_text)
     out = {"md": md, "html": to_html(md, args.title), "json": to_json(m)}[args.format]
     if args.output:
