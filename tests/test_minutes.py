@@ -92,3 +92,48 @@ def test_cli_errors(tmp_path):
     f = tmp_path / "a.txt"
     f.write_text("Ali: hi")
     assert main([str(f), "-d", "21-12-2026"]) == 2
+
+
+def run_text(text, **kw):
+    from meeting_minutes_maker.transcript import parse_txt
+    return extract(parse_txt(text), date(2026, 12, 21), **kw)
+
+
+def test_numbers_before_other_words_are_no_dates():
+    from meeting_minutes_maker.extract import parse_due
+    d = date(2026, 12, 21)
+    assert parse_due("I will write 2 decisions down", d) == ""
+    assert parse_due("I will check 5 markets", d) == ""
+    assert parse_due("send it by 5th of January", d) == "2027-01-05"
+    assert parse_due("send it by Sept 3", d) == "2027-09-03"
+
+
+def test_what_is_not_an_action_or_decision():
+    m = run_text("Ali: Need to finish the report soon.\nSara: Testing will start after lunch.\nAli: I can hear you now fine.\n"
+                 "Sara: We have not agreed on the color yet.\nAli: Is the budget approved?\nSara: Once it is approved we start.")
+    assert m.actions == [] and m.decisions == []
+
+
+def test_people_who_do_not_speak():
+    text = "Ali: Abbas will write the test plan by Friday."
+    assert run_text(text).actions == []
+    a = run_text(text, attendees=["Abbas"]).actions
+    assert [(x.owner, x.due) for x in a] == [("Abbas", "2026-12-25")]
+    assert run_text("Ali: I talked with Abbas about it.\n" + text).actions[0].owner == "Abbas"
+    assert run_text("Ali: Omar will write it down today.").actions[0].owner == "Omar"
+
+
+def test_previous_minutes_can_be_used_again_and_again(tmp_path):
+    from meeting_minutes_maker.render import load_previous, markdown
+    from meeting_minutes_maker.extract import ActionItem
+    m = run_text("Ali: I will send the draft_v2_final file by Friday.")
+    p = tmp_path / "m.md"
+    p.write_text(markdown(m, [ActionItem("Sara", "Fix the login page", "2026-12-20"), ActionItem("Bilal", "Update server settings")],
+                          "The server settings are finished, I will update nothing."), encoding="utf-8")
+    items = load_previous(p)
+    assert [(i.owner, i.task, i.due) for i in items] == [("Sara", "Fix the login page", "2026-12-20"), ("Ali", "Send the draft_v2_final file", "2026-12-25")]
+
+
+def test_html_keeps_file_names():
+    from meeting_minutes_maker.render import to_html
+    assert "my_file_name" in to_html("- my_file_name\n_None._\n", "t") and "<em>None.</em>" in to_html("_None._\n", "t")
