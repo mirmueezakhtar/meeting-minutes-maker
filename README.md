@@ -4,7 +4,7 @@
 
 Turns a meeting transcript (`.txt`, Zoom/Teams `.vtt`, or `.srt`) into minutes: attendees, topics, decisions, action items with an owner and a due date, and open questions. It runs offline with simple rules, no API key needed. A local LLM can optionally write the summary.
 
-My FYP supervisor wants minutes after every meeting in a fixed format: first a review of last time's action items, then the new ones. Writing that from memory took longer than the meeting, so I wrote this.
+Good minutes follow a fixed format: first a review of last time's action items, then the new ones. Writing that from memory can take longer than the meeting, so this tool does it from the transcript.
 
 ## Example
 
