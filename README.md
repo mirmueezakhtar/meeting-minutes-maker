@@ -55,9 +55,10 @@ meeting-minutes-maker transcript.txt --llm-url http://localhost:11434/v1 --llm-m
 |---|---|
 | `-d, --date` | meeting date, used to turn "by Friday" into a date (default today) |
 | `-t, --title` | heading of the minutes |
+| `--attendees "Omar, Sana"` | people who are there but do not speak |
 | `-f md\|html\|json` | output format |
 | `-o FILE` | write to a file |
-| `--previous FILE` | last minutes (`.md` from this tool or `.json`); adds the review section and marks items as done when someone says so in this meeting |
+| `--previous FILE` | last minutes (`.md` from this tool or `.json`); adds the review section and marks items as done when someone says so in this meeting. Open items are carried over from week to week |
 | `--llm-url`, `--llm-model` | OpenAI-compatible endpoint (Ollama, LM Studio, llama.cpp) for the summary only |
 | `--evaluate FOLDER` | score extraction against labelled samples |
 
@@ -81,7 +82,7 @@ The summary picks the sentences with the most frequent content words (a plain ex
 
 ## Evaluation
 
-`examples/` has three transcripts I wrote (an FYP meeting, a standup, a client call) with expected action items and decision counts. An action item only counts as correct when both the owner and the due date match.
+`examples/` has three written transcripts (an FYP meeting, a standup, a client call) with expected action items and decision counts. An action item only counts as correct when both the owner and the due date match.
 
 ```
 $ meeting-minutes-maker --evaluate examples
@@ -103,7 +104,8 @@ Be careful with these numbers: the rules were written while looking at these sam
 ## Limitations
 
 - English with a little Roman Urdu; Urdu script is not handled
-- Needs speaker names in the transcript to assign owners
+- Needs speaker names in the transcript to assign owners. For people who never speak, use `--attendees`
+- A decision or a task that is said in an unusual way is missed. Read the minutes once before you send them
 - Pronouns ("he will do it") are not resolved
 
 ## Development
