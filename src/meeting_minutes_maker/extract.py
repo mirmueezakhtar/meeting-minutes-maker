@@ -1,8 +1,8 @@
 """Rule-based extraction of decisions, action items, questions and topics.
 
 The rules look at how people actually talk in meetings ("I'll send", "can you
-check X by Friday", "let's go with", "moving on to"). They are tuned for
-English; a few Roman Urdu cues are included because our meetings mix both.
+check X by Friday", "let's go with", "moving on to"). They are made for
+English, with a few Roman Urdu cues.
 """
 
 from __future__ import annotations
@@ -15,6 +15,9 @@ from datetime import date, timedelta
 from .transcript import Utterance
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+# full names or the usual short forms, so "2 decisions" is not the 2nd of December
+MONTH = (r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|"
+         r"nov(?:ember)?|dec(?:ember)?)\b")
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 STOP = set("""a an the and or but if so of to in on at for with by from as is are was were be been it its this that these
 those i you he she we they me him her us them my your our their do does did have has had will would can could should
@@ -32,9 +35,10 @@ ACTION_SELF = re.compile(r"\b(I'll|I will|I can|I'm going to|I am going to|let m
 ACTION_ASK = re.compile(r"\b(?:can|could|will) you\s+(?:please\s+)?(.+?)(?:\?|$)", re.I)
 ACTION_NAMED = re.compile(r"\b([A-Z][a-z]+)(?:,)? (?:will|to|should|is going to|needs to|please)\s+(.+)")
 ACTION_TAG = re.compile(r"^\s*(?:action(?: item)?|todo|AI)\s*[:\-]\s*(?:@?([A-Z][a-z]+)\s*(?:to|will|-|:)?\s*)?(.+)", re.I)
-NOT_ACTION = re.compile(r"\b(think|guess|remember|hope|feel|believe|agree|mean|see|was|were|already|did)\b", re.I)
+NOT_ACTION = re.compile(r"\b(think|guess|remember|hope|feel|believe|agree|mean|see|was|were|already|did|hear|join|be there|stay|not|never|only)\b", re.I)
+NOT_DECIDED = re.compile(r"\b(?:not|n't|never|if|once|until|unless)\b(?:\W+\w+){0,3}\W+(?:decided|agreed|approved|go(?:ing)? with)\b", re.I)
 
-NOT_NAMES = {"We", "I", "It", "This", "That", "They", "He", "She", "You", "The", "Then", "Today", "Everyone", "Someone", "Who"}
+NOT_NAMES = {"We", "I", "It", "Need", "Going", "Want", "Try", "Remember", "Everything", "Nothing", "There", "Users", "People", "This", "That", "They", "He", "She", "You", "The", "Then", "Today", "Everyone", "Someone", "Who"}
 VAGUE = re.compile(r"^(?:do|handle|check|take|manage|try)\s+(?:that|it|this)\b\W*$", re.I)
 
 QUESTION_OPEN = re.compile(r"\b(open question|not sure|need to check|tbd|to be decided|don't know yet|parking lot|pata nahi)\b", re.I)
@@ -83,7 +87,7 @@ def parse_due(text: str, meeting: date) -> str:
         if "next " + m.group(1) in t:
             diff += 7 if diff < 7 else 0
         return (meeting + timedelta(days=diff)).isoformat()
-    m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(" + "|".join(MONTHS) + r")[a-z]*\b|\b(" + "|".join(MONTHS) + r")[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b", t)
+    m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?" + MONTH + r"|\b" + MONTH + r"\s+(\d{1,2})(?:st|nd|rd|th)?\b", t)
     if m:
         day = int(m.group(1) or m.group(4))
         mon = MONTHS.index((m.group(2) or m.group(3))[:3]) + 1
@@ -119,9 +123,21 @@ def _addressee(sentence: str, names: list[str]) -> str:
     return ""
 
 
-def extract(utts: list[Utterance], meeting: date, title: str = "Meeting") -> Minutes:
+def _is_name(word: str, sentence: str, attendees: list[str], text: str) -> bool:
+    """Known people always count. Other capitalized words count if they are written like this inside of a sentence,
+    or if they 'will' do something and do not look like a thing (Testing will ..., The payments will ...)."""
+    if any(word == n.split()[0] for n in attendees):
+        return True
+    if word in NOT_NAMES:
+        return False
+    does = re.search(rf"\b{word},? (?:will|needs to|is going to)\b", sentence)
+    return re.search(rf"[a-z,] {word}\b", text) is not None or bool(does and not re.search(r"(?:ing|ion|ment|ity|s)$", word))
+
+
+def extract(utts: list[Utterance], meeting: date, title: str = "Meeting", attendees: list[str] | None = None) -> Minutes:
     speakers = list(dict.fromkeys(u.speaker for u in utts if u.speaker and u.speaker != "Unknown"))
-    attendees = list(speakers)
+    attendees = list(dict.fromkeys(speakers + (attendees or [])))
+    everything = " ".join(u.text for u in utts)
     decisions, actions, questions, topics = [], [], [], []
     current = {"title": "General", "points": []}
     for i, u in enumerate(utts):
@@ -138,7 +154,7 @@ def extract(utts: list[Utterance], meeting: date, title: str = "Meeting") -> Min
                 current = {"title": _clean_task(m.group(1))[:60], "points": []}
             current["points"].append(f"{u.speaker}: {s}")
 
-            if DECISION.search(s):
+            if DECISION.search(s) and not NOT_DECIDED.search(s) and not s.endswith("?"):
                 decisions.append(_clean_task(re.sub(r"^(?:ok(?:ay)?|so|right|alright)[,]?\s+", "", s, flags=re.I)))
             if QUESTION_OPEN.search(s) or (s.endswith("?") and re.search(r"\b(should we|do we|are we|who will|when will|how do we)\b", s, re.I)
                                            and not ACTION_ASK.search(s)):
@@ -151,9 +167,9 @@ def extract(utts: list[Utterance], meeting: date, title: str = "Meeting") -> Min
             elif (m := ACTION_SELF.search(s)) and not NOT_ACTION.match(m.group(2)) and not s.endswith("?"):
                 item = ActionItem(u.speaker, _clean_task(m.group(2)))
             elif m := ACTION_ASK.search(s):
-                owner = _addressee(s, speakers) or _next_speaker(utts, i) or "Unassigned"
+                owner = _addressee(s, attendees) or _next_speaker(utts, i) or "Unassigned"
                 item = ActionItem(owner, _clean_task(m.group(1)))
-            elif (m := ACTION_NAMED.search(s)) and m.group(1) not in NOT_NAMES and not NOT_ACTION.match(m.group(2)):
+            elif (m := ACTION_NAMED.search(s)) and _is_name(m.group(1), s, attendees, everything) and not NOT_ACTION.match(m.group(2)):
                 owner = next((n for n in attendees if n.split()[0] == m.group(1)), m.group(1))
                 item = ActionItem(owner, _clean_task(m.group(2)))
             if item and len(item.task.split()) >= 2 and not VAGUE.match(item.task):
